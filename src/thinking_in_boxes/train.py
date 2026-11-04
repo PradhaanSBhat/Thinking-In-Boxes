@@ -88,6 +88,7 @@ from peft.utils import get_peft_model_state_dict
 from PIL import Image
 from torch.utils.data import Dataset
 from torchvision.transforms import v2
+from torchvision.transforms.v2 import functional as F
 from tqdm.auto import tqdm
 from transformers import CLIPTokenizer, PretrainedConfig, T5TokenizerFast
 
@@ -998,11 +999,25 @@ class CameraLoraDataset(Dataset):
                 )
 
             if random.random() < self.crop_prob:
-                instance_image = self.random_crop(instance_image)
-                reference_image = self.random_crop(reference_image)
-                source_primitive = self.random_crop(source_primitive)
-                target_primitive = self.random_crop(target_primitive)
+                i, j, h, w = v2.RandomResizedCrop.get_params(
+                    instance_image,
+                    scale=self.random_crop.scale,
+                    ratio=self.random_crop.ratio,
+                )
 
+                def apply_crop(image):
+                    return F.resized_crop(
+                        image,
+                        i, j, h, w,
+                        size=(self.size, self.size),
+                        interpolation=v2.InterpolationMode.BILINEAR,
+                    )
+
+                instance_image = apply_crop(instance_image)
+                reference_image = apply_crop(reference_image)
+                source_primitive = apply_crop(source_primitive)
+                target_primitive = apply_crop(target_primitive)
+                
             return {
                 "instance_images": instance_image,
                 "reference_images": reference_image,
@@ -1010,6 +1025,7 @@ class CameraLoraDataset(Dataset):
                 "target_primitives": target_primitive,
                 "instance_prompt": instance_prompt,
             }
+            
         except Exception as e:
             print(f"Error {e}")
             new_index = random.randint(0, self._length - 1)

@@ -30,17 +30,6 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from PIL import Image
 
-FAVICON_SVG = (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
-    '<polygon points="16,3 29,10 29,22 16,29 3,22 3,10" fill="#C0604A" opacity="0.15"/>'
-    '<polygon points="16,3 29,10 16,17 3,10" fill="#C0604A" opacity="0.55"/>'
-    '<polygon points="3,10 16,17 16,29 3,22" fill="#C0604A" opacity="0.85"/>'
-    '<polygon points="29,10 16,17 16,29 29,22" fill="#C0604A" opacity="0.65"/>'
-    '<polygon points="16,3 29,10 29,22 16,29 3,22 3,10" fill="none" stroke="#C0604A" stroke-width="1.2"/>'
-    '<line x1="16" y1="3" x2="16" y2="17" stroke="#C0604A" stroke-width="1" opacity="0.7"/>'
-    '<line x1="3" y1="10" x2="16" y2="17" stroke="#C0604A" stroke-width="1" opacity="0.7"/>'
-    '<line x1="29" y1="10" x2="16" y2="17" stroke="#C0604A" stroke-width="1" opacity="0.7"/></svg>'
-)
 HERE = Path(__file__).resolve().parent
 EDITOR_HTML = HERE / "box-editor.html"   # the box editor at the repo root
 
@@ -364,13 +353,13 @@ h2,h3{font-family:'Cormorant Garamond',Georgia,serif!important;color:#1A1714}
 .tib-sq .image-container{aspect-ratio:1/1;min-height:190px}
 .tib-sq .image-container img{object-fit:contain}
 /* generated-edit gallery: square panel, image fits tightly (contain, no crop) */
-.tib-out .grid-wrap, .tib-out .fixed-height{min-height:0!important;height:auto!important}
-.tib-out .grid-container{aspect-ratio:1/1;height:auto!important;grid-auto-rows:1fr}
-.tib-out .thumbnail-item{aspect-ratio:1/1;height:auto!important}
-.tib-out .preview .image-container{aspect-ratio:1/1;min-height:0!important}
-.tib-out .preview{height:auto!important}
-.tib-out img{width:100%!important;height:100%!important;object-fit:contain!important}
-.tib-out .empty, .tib-out .wrap{aspect-ratio:1/1;min-height:0!important}
+/* generated-edit gallery: square panel, image CENTERED + fit tightly (contain) */
+.tib-out .wrap, .tib-out .empty, .tib-out .grid-wrap, .tib-out .fixed-height, .tib-out .preview{
+  aspect-ratio:1/1!important;height:auto!important;min-height:0!important;max-height:none!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;overflow:hidden}
+.tib-out .grid-container{width:100%!important;height:100%!important;display:grid!important;grid-template-columns:1fr!important;place-items:center!important}
+.tib-out .thumbnail-item, .tib-out .image-container{width:100%!important;height:100%!important;display:flex!important;align-items:center!important;justify-content:center!important}
+.tib-out img{max-width:100%!important;max-height:100%!important;width:auto!important;height:auto!important;object-fit:contain!important;margin:auto!important}
 /* small orange numbered step circles on the Grab / Generate buttons (demo-video style) */
 .tib-step button, button.tib-step{position:relative;padding-left:46px!important;font-weight:600!important}
 .tib-step button::before, button.tib-step::before{
@@ -728,11 +717,13 @@ def main():
         return FileResponse(str(EDITOR_HTML))
 
     mount_kwargs = dict(UI_KWARGS) if _MOUNT_HAS_THEME else {}
-    _fav = Path(GRADIO_TEMP_DIR) / "favicon.svg"          # ← add
-    _fav.write_text(FAVICON_SVG, encoding="utf-8")        # ← add
-    mount_kwargs["favicon_path"] = str(_fav)              # ← add
+    mount_kwargs["favicon_path"] = str(HERE.parent.parent / "assets" / "favicon.svg")
     app = gr.mount_gradio_app(app, demo, path="/", **mount_kwargs)
     import uvicorn
+    try:
+        uvicorn.run(app, host=cfg.server_name, port=cfg.server_port)
+    finally:
+        shutil.rmtree(GRADIO_TEMP_DIR, ignore_errors=True)   # clean up .gradio_tmp on exit
     uvicorn.run(app, host=cfg.server_name, port=cfg.server_port)
 
 
